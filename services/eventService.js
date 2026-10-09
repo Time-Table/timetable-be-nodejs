@@ -22,9 +22,11 @@ const UI_VERSIONS = ["A", "B"];
 const AB_RULES = {
   [EVENTS.UI_VIEW]: { needsUi: true, needsView: true },
   [EVENTS.AB_STATE_FAIL]: { reasons: ["timeout", "error"] },
-  [EVENTS.JOIN_FAIL]: { needsUi: true, reasons: ["invalid_input", "wrong_password", "rate_limited", "network", "server"] },
-  [EVENTS.SAVE_FAIL]: { needsUi: true, reasons: ["network", "server", "rejected"] },
-  [EVENTS.UI_LOAD_FAIL]: { needsUi: true, reasons: ["chunk_retry", "chunk_failed"] },
+  // 실패 기록 3개는 2026-10-09(사람 결정 8)부터 실험 밖(화면 값 없음, 날짜 투표 표·실험 끝난 뒤)에서도 저장해 상시 실패율로 본다.
+  // 실험 보고서(tableAbService)는 지금처럼 화면 값이 있는 기록만 쓴다.
+  [EVENTS.JOIN_FAIL]: { reasons: ["invalid_input", "wrong_password", "rate_limited", "network", "server"] },
+  [EVENTS.SAVE_FAIL]: { reasons: ["network", "server", "rejected"] },
+  [EVENTS.UI_LOAD_FAIL]: { reasons: ["chunk_retry", "chunk_failed"] },
   // 띠 하트 투표(2026-10-02 사람 결정): 지금 보는 화면(uiVersion)에 투표하거나(vote) 그 투표를 취소(cancel). 사람당 한 표.
   [EVENTS.UI_VOTE]: { needsUi: true, reasons: ["vote", "cancel"] },
 };
@@ -47,8 +49,10 @@ const resolveTableRole = async (tableId, visitorId) => {
 const CREATION_EVENTS = [EVENTS.CREATE_VIEW, EVENTS.CREATE_CTA_CLICK, EVENTS.CREATE_SUBMIT, EVENTS.CREATE_SUCCESS];
 const CREATION_PATHS = ["landing", "quick_create"];
 
+const TABLE_TYPES = ["time", "date"];
+
 const recordEvent = async ({ name, visitorId, tableId, source, device, creationPath, uiVersion,
-  viewId, tabId, seq, reason, joinType }) => {
+  viewId, tabId, seq, reason, joinType, tableType }) => {
   // 정의되지 않은 이름은 저장하지 않는다. 오타나 외부 호출로 컬렉션이 오염되는 것을 막는다.
   if (!EVENT_NAMES.includes(name) || typeof visitorId !== "string" ||
     visitorId.length === 0 || visitorId.length > 64) return null;
@@ -90,6 +94,9 @@ const recordEvent = async ({ name, visitorId, tableId, source, device, creationP
     seq: isAb ? cleanInt(seq, 1e6) : undefined,
     reason: validReason,
     joinType: name === EVENTS.JOIN_SUCCESS && ["new", "returning"].includes(joinType) ? joinType : undefined,
+    // 표 유형(2026-10-09). 생성 이벤트와 표 이벤트에서 두 값만 받는다.
+    tableType: (CREATION_EVENTS.includes(name) || TABLE_EVENTS.includes(name)) && TABLE_TYPES.includes(tableType)
+      ? tableType : undefined,
     date: moment().tz(TIMEZONE).format("YYYY-MM-DD"),
   });
 };

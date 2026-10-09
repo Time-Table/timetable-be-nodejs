@@ -40,7 +40,7 @@ const kst = (date) => (date ? moment(date).tz(TIMEZONE).format() : null);
 const summarizeTables = async (tableIds, now) => {
   if (!tableIds.length) return { created: 0, closed: 0, reachedThree: 0 };
   const tables = await Table.find({ tableId: { $in: tableIds } })
-    .select("tableId dates endHour createdAt -_id").maxTimeMS(2000).lean();
+    .select("tableId dates startHour endHour createdAt -_id").maxTimeMS(2000).lean();
   const closed = tables
     .map((table) => ({ ...table, deadlineAt: deadlineFor(table) }))
     .filter((table) => table.deadlineAt && table.deadlineAt <= now);

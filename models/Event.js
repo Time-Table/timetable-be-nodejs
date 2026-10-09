@@ -43,6 +43,13 @@ const eventSchema = new mongoose.Schema({
     enum: ["A", "B"],
     required: false,
   },
+  // 표 유형(2026-10-09 날짜 투표): time = 시간 표, date = 날짜 투표 표. 생성 이벤트와 표 이벤트에만 있다.
+  // 이 필드를 넣기 전 기록과 표 정보를 받기 전 기록(table_view)에는 없다.
+  tableType: {
+    type: String,
+    enum: ["time", "date"],
+    required: false,
+  },
   // 표 화면 A/B 2회차(2026-10-01). 화면 구간 ID, 탭 ID, 그 탭의 순번.
   viewId: { type: String, required: false },
   tabId: { type: String, required: false },

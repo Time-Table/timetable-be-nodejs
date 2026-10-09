@@ -8,6 +8,7 @@ const { TIMEZONE } = require("../utils/constants");
 const { TABLE_AB, tableUiFor } = require("../utils/tableExperiment");
 const { wilson, srmPValue } = require("../utils/abStats");
 const { deadlineFor } = require("./participationReportService");
+const { isDateOnlyTable } = require("../utils/tableType");
 
 /**
  * 표 화면 A/B 2회차(2026-10-01). 설계·계산 규칙은 하네스 specs/table-ab-2.md가 정본이다.
@@ -192,10 +193,12 @@ const getReport = async (now = new Date()) => {
   const viewedTableIds = [...new Set([...visitors.values()].flatMap((v) => v.views.map((s) => s.tableId)))]
     .filter(Boolean);
   const tableDocs = viewedTableIds.length
-    ? await Table.find({ tableId: { $in: viewedTableIds } }).select("tableId dates endHour createdAt -_id").maxTimeMS(3000).lean()
+    ? await Table.find({ tableId: { $in: viewedTableIds } }).select("tableId dates startHour endHour createdAt -_id").maxTimeMS(3000).lean()
     : [];
   const limit = +startAt + TABLE_AB.maxDeadlineDays * DAY_MS;
   const closed = tableDocs
+    // 날짜 투표 표(2026-10-09)는 늘 새 화면이라 실험 대상이 아니다. FE가 화면 기록을 안 보내지만 여기서도 뺀다.
+    .filter((table) => !isDateOnlyTable(table))
     .map((table) => ({ ...table, deadlineAt: deadlineFor(table) }))
     // 마감 상한은 집계 끝(중단했으면 중단 시각). 중단 뒤에 마감된 표는 마감 때 선택을 볼 수 없어 넣지 않는다(Codex 2026-10-02).
     .filter((table) => table.deadlineAt && +table.deadlineAt <= +endAt && +table.deadlineAt <= limit);
@@ -295,9 +298,11 @@ const getReport = async (now = new Date()) => {
       unknown: success.filter((e) => !e.joinType).length,
     };
   }
-  const bTried = new Set(events.filter((e) => (e.name === "ui_view" && e.uiVersion === "B") || e.name === "ui_load_fail").map((e) => e.visitorId));
-  const bRetry = new Set(events.filter((e) => e.name === "ui_load_fail" && e.reason === "chunk_retry").map((e) => e.visitorId));
-  const bFailed = new Set(events.filter((e) => e.name === "ui_load_fail" && e.reason === "chunk_failed").map((e) => e.visitorId));
+  // 실패 기록은 2026-10-09부터 실험 밖(날짜 투표 표 등, 화면 값 없음)에서도 저장된다. 실험 집계는 화면 값이 있는 기록만 쓴다.
+  const bLoadFail = (e) => e.name === "ui_load_fail" && e.uiVersion === "B";
+  const bTried = new Set(events.filter((e) => (e.name === "ui_view" && e.uiVersion === "B") || bLoadFail(e)).map((e) => e.visitorId));
+  const bRetry = new Set(events.filter((e) => bLoadFail(e) && e.reason === "chunk_retry").map((e) => e.visitorId));
+  const bFailed = new Set(events.filter((e) => bLoadFail(e) && e.reason === "chunk_failed").map((e) => e.visitorId));
   failures.B.load = {
     people: bTried.size, retried: bRetry.size, retryRate: ratio(bRetry.size, bTried.size),
     failed: bFailed.size, failedRate: ratio(bFailed.size, bTried.size),

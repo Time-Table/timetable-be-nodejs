@@ -38,6 +38,8 @@ test("빈 입력·임의 문자열·금지 셀·범위 밖은 제외하고 실�
 
 test("전체 일정 저장 성공 이후에만 기록하며 관리자 입력은 제외한다", async (t) => {
   t.mock.method(tableMutation, "withTableMutation", async (_, write) => write(null));
+  // 일정 저장은 표 유형을 먼저 읽는다(2026-10-09 날짜 투표). 시간 표면 저장값을 그대로 둔다.
+  t.mock.method(Table, "findOne", () => ({ select: () => ({ session: () => ({ lean: async () => data }) }) }));
   t.mock.method(User, "findOneAndUpdate", async () => ({ availableTimes: ["2026-09-26-09:00"] }));
   t.mock.method(User, "find", () => ({ session: async () => [] }));
   let fail = true;

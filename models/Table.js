@@ -34,13 +34,14 @@ const tableSchema = new mongoose.Schema(
         required: true,
       },
     ],
+    // 시간 표의 하루 시간 범위(HH:mm, 끝은 24:00까지). 날짜 투표 표(2026-10-09)는 둘 다 없다.
     startHour: {
       type: String,
-      required: true,
+      required: false,
     },
     endHour: {
       type: String,
-      required: true,
+      required: false,
     },
     banedCells: [
       {

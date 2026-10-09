@@ -21,7 +21,7 @@ const bodyOf = (req) => {
 
 const trackEvent = async (req, res) => {
   const { name, visitorId, tableId, source, device, creationPath, uiVersion,
-    viewId, tabId, seq, reason, joinType } = bodyOf(req);
+    viewId, tabId, seq, reason, joinType, tableType } = bodyOf(req);
 
   // 관리자 브라우저의 행동은 퍼널 집계에서 제외한다. 스스로 봇이라고 밝히는 요청도 같게 다룬다(2026-09-29).
   if (req.isAdmin || isBotUserAgent(req.get("User-Agent"))) {
@@ -30,7 +30,7 @@ const trackEvent = async (req, res) => {
 
   try {
     const event = await eventService.recordEvent({ name, visitorId, tableId, source, device, creationPath, uiVersion,
-      viewId, tabId, seq, reason, joinType });
+      viewId, tabId, seq, reason, joinType, tableType });
     return res.status(200).json({
       success: true,
       ...(event?.tableRole ? { tableRole: event.tableRole } : {}),

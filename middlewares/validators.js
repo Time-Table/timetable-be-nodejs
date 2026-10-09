@@ -1,4 +1,5 @@
 const { VALIDATION_RULES } = require("../utils/constants");
+const { isBlankHour } = require("../utils/tableType");
 
 const validateTableCreate = (req, res, next) => {
   const { title, dates, startHour, endHour } = req.body;
@@ -25,7 +26,19 @@ const validateTableCreate = (req, res, next) => {
       .json({ success: false, message: "날짜 형식이 올바르지 않습니다. (YYYY-MM-DD)" });
   }
 
+  // 날짜 투표 표(2026-10-09): 시작·끝 시각을 둘 다 비우면 시간 없이 날짜만 고르는 표다. 하나만 비우면 잘못된 요청이다.
+  const noStart = isBlankHour(startHour);
+  const noEnd = isBlankHour(endHour);
+  if (noStart && noEnd) return next();
+  if (noStart || noEnd) {
+    return res
+      .status(400)
+      .json({ success: false, message: "시작 시간과 종료 시간은 함께 입력해주세요." });
+  }
+
   if (
+    typeof startHour !== "string" ||
+    typeof endHour !== "string" ||
     !VALIDATION_RULES.TIME_FORMAT.test(startHour) ||
     !VALIDATION_RULES.TIME_FORMAT.test(endHour)
   ) {

@@ -9,6 +9,7 @@ const { createSnapshot } = require("../utils/activationDefinition");
 const { v4: uuid } = require("uuid");
 const visitService = require("./visitService");
 const { runTelemetry } = require("../utils/telemetry");
+const { isBlankHour, isDateOnlyTable } = require("../utils/tableType");
 
 const createTable = async (data, options = {}) => {
   const { title, dates, startHour, endHour, banedCells, creatorVisitorId } = data;
@@ -70,8 +71,41 @@ const getAllTables = async () => {
   }));
 };
 
+/**
+ * 관리자 수정(2026-10-09 날짜 투표): 시간 표와 날짜 투표 표는 서로 바꾸지 않는다. 참여자 저장값 형식이
+ * ("YYYY-MM-DD-HH:mm"과 "YYYY-MM-DD") 달라 바꾸면 이미 넣은 값이 섞인다. 시각 키를 보내지 않으면 유형은 그대로다.
+ */
+const typeChangeError = (message) => Object.assign(new Error(message), { status: 400 });
+
+const guardTableType = async (tableId, updateData) => {
+  if (!updateData || typeof updateData !== "object") return updateData;
+  // MongoDB 갱신 연산자($unset 등)는 아래 유형 검사를 건너뛸 수 있어 받지 않는다. 관리자 화면은 필드 값만 보낸다.
+  if (Object.keys(updateData).some((key) => key.startsWith("$"))) throw typeChangeError("지원하지 않는 수정 형식입니다.");
+  const touchesHours = "startHour" in updateData || "endHour" in updateData;
+  if (!touchesHours) return updateData;
+  const current = await Table.findOne({ tableId }).select("startHour endHour").lean();
+  if (!current) return updateData;
+  const next = { ...updateData };
+  const nextStart = "startHour" in next ? next.startHour : current.startHour;
+  const nextEnd = "endHour" in next ? next.endHour : current.endHour;
+  const nextDateOnly = isBlankHour(nextStart) && isBlankHour(nextEnd);
+  if (!nextDateOnly && (isBlankHour(nextStart) || isBlankHour(nextEnd))) {
+    throw typeChangeError("시작 시간과 종료 시간은 함께 입력해주세요.");
+  }
+  if (nextDateOnly !== isDateOnlyTable(current)) {
+    throw typeChangeError("시간 표와 날짜 투표 표는 서로 바꿀 수 없습니다.");
+  }
+  // 날짜 투표 표에 빈 시각이 오면 저장하지 않는다(빈 문자열이 남지 않게).
+  if (nextDateOnly) {
+    delete next.startHour;
+    delete next.endHour;
+  }
+  return next;
+};
+
 const updateTable = async (tableId, updateData) => {
-  const table = await Table.findOneAndUpdate({ tableId }, updateData, { new: true }).select("+activationSnapshot");
+  const data = await guardTableType(tableId, updateData);
+  const table = await Table.findOneAndUpdate({ tableId }, data, { new: true }).select("+activationSnapshot");
   await activationService.recordTableChange(table);
   return table;
 };

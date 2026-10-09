@@ -2,16 +2,19 @@ const moment = require("moment-timezone");
 const Table = require("../models/Table");
 const User = require("../models/User");
 const { TIMEZONE } = require("../utils/constants");
+const { isDateOnlyTable } = require("../utils/tableType");
 
 // All tables use current surviving registrations and the currently saved deadline.
 // Historical ledgers remain untouched and do not participate in this report.
+// 날짜 투표 표(2026-10-09, 시작·끝 시각 없음)는 마지막 후보일 24:00(한국시간)을 마감으로 본다.
 const deadlineFor = (table) => {
+  const dateOnly = isDateOnlyTable(table);
   if (!(table.createdAt instanceof Date) || !Number.isFinite(+table.createdAt) ||
       !Array.isArray(table.dates) || !table.dates.length ||
       !table.dates.every((day) => typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) &&
         moment.tz(day, "YYYY-MM-DD", true, TIMEZONE).isValid()) ||
-      typeof table.endHour !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(table.endHour)) return null;
-  const [hours, minutes] = table.endHour.split(":").map(Number);
+      (!dateOnly && (typeof table.endHour !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(table.endHour)))) return null;
+  const [hours, minutes] = dateOnly ? [24, 0] : table.endHour.split(":").map(Number);
   const deadline = moment.tz([...table.dates].sort().at(-1), "YYYY-MM-DD", TIMEZONE)
     .add(hours * 60 + minutes, "minutes").toDate();
   return deadline >= table.createdAt ? deadline : null;
@@ -20,7 +23,7 @@ const deadlineFor = (table) => {
 const getReport = async (days = 0, asOf = new Date()) => {
   const periodDays = Number.isInteger(days) && days > 0 ? Math.min(days, 3660) : 0;
   const startAt = periodDays ? moment(asOf).tz(TIMEZONE).startOf("day").subtract(periodDays - 1, "days").toDate() : null;
-  const tables = await Table.find().select("tableId dates endHour createdAt +activationSnapshot -_id").maxTimeMS(750).lean();
+  const tables = await Table.find().select("tableId dates startHour endHour createdAt +activationSnapshot -_id").maxTimeMS(750).lean();
   const quality = { existingTables: tables.length, trackedTables: 0, excludedAdminTables: 0,
     invalidTables: 0, missingLedgers: 0, collectionFailureSince: null };
   const rowsToCount = tables.map((table) => ({

@@ -1,12 +1,17 @@
 const tableService = require("../services/tableService");
 const Sentry = require("@sentry/node");
+const { isBlankHour } = require("../utils/tableType");
 
 const createTable = async (req, res) => {
-  const { title, dates, startHour, endHour, banedCells, creatorVisitorId } = req.body;
+  const { title, dates, banedCells, creatorVisitorId } = req.body;
+  // 날짜 투표 표(2026-10-09)는 시작·끝 시각을 저장하지 않는다(빈 문자열·null도 없음으로). 검사는 validateTableCreate가 끝냈다.
+  const dateOnly = isBlankHour(req.body.startHour) && isBlankHour(req.body.endHour);
+  const startHour = dateOnly ? undefined : req.body.startHour;
+  const endHour = dateOnly ? undefined : req.body.endHour;
 
   try {
     const savedTable = await tableService.createTable(
-      { title, dates, startHour, endHour, banedCells, creatorVisitorId },
+      { title, dates, startHour, endHour, banedCells: dateOnly ? undefined : banedCells, creatorVisitorId },
       { skipStats: req.isAdmin },
     );
 
@@ -64,6 +69,7 @@ const updateTable = async (req, res) => {
     if (!updatedTable) return res.status(404).json({ success: false, message: "테이블을 찾을 수 없습니다." });
     return res.status(200).json({ success: true, data: updatedTable });
   } catch (err) {
+    if (err?.status === 400) return res.status(400).json({ success: false, message: err.message });
     Sentry.captureException(err);
     res.status(500).json({ success: false, message: "서버 오류", err });
   }

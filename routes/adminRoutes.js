@@ -18,6 +18,8 @@ router.get("/trends", analyticsController.getTrends);
 router.get("/audience", analyticsController.getAudience);
 router.get("/chats", analyticsController.getChatFeed);
 router.get("/tables/:tableId", analyticsController.getTableDetail);
+// 핵심 유저 지표(2026-10-09, 하네스 specs/metrics.md, 사람 결정 6)
+router.get("/metrics/overview", analyticsController.getMetricsOverview);
 router.get("/inquiries", inquiryController.getInquiries);
 router.patch("/inquiries/:inquiryId", inquiryController.updateInquiryStatus);
 router.delete("/inquiries/:inquiryId", inquiryController.deleteInquiry);

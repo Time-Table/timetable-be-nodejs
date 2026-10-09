@@ -29,6 +29,7 @@ const PROTECTED = [
   { method: "GET", path: "/api/admin/audience" },
   { method: "GET", path: "/api/admin/chats" },
   { method: "GET", path: "/api/admin/tables/any-id" },
+  { method: "GET", path: "/api/admin/metrics/overview" },
   { method: "GET", path: "/api/admin/inquiries" },
   { method: "PATCH", path: "/api/admin/inquiries/any-id", param: "inquiryId" },
   { method: "DELETE", path: "/api/admin/inquiries/any-id", param: "inquiryId" },
