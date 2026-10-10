@@ -331,7 +331,40 @@ test("하트 투표: 지금 화면에 vote·cancel만 저장하고, 결과는 �
   t.mock.method(User, "aggregate", () => ({ option: async () => [] }));
   t.mock.method(TableActivation, "find", () => chain([], ["select", "maxTimeMS"]));
 
-  const { votes } = await getReport(new Date("2026-10-11T00:00:00Z"));
+  const { votes, lastUi } = await getReport(new Date("2026-10-11T00:00:00Z"));
   // 표: V_A 새 화면, V_B 새 화면(V_C는 취소, V_D는 안 함). 화면을 본 브라우저 4 중 2 → 50%.
   assert.deepEqual(votes, { A: 0, B: 2, voters: 2, exposed: 4, rate: 50 });
+  // 마지막으로 켜 둔 화면: V_A는 A에서 B로 바꿈 → B, V_B B, V_C A, V_D B.
+  assert.deepEqual(lastUi, { A: 1, B: 3, unknown: 0, total: 4 });
+});
+
+test("마지막으로 켜 둔 화면: 배정과 관계없이 마지막 선택으로 세고, 다른 탭이 30초 안에 엇갈리면 unknown", async (t) => {
+  const startedAt = new Date("2026-10-10T00:00:00Z");
+  fakeExperiment(t, { key: "table-ab-2", startedAt });
+  const at = (h) => new Date(+startedAt + h * 3600 * 1000);
+  const ev = (name, visitorId, h, extra = {}) => ({ name, visitorId, tableId: "T1", createdAt: at(h), ...extra });
+  const V_C = "33333333-3333-4333-8333-333333333333"; // 배정 A
+  const V_D = "55555555-5555-4555-8555-555555555555"; // 배정 B
+  const events = [
+    // V_A(배정 A): B로 바꿨다가 다시 A로 → A
+    ev("ui_view", V_A, 1, { uiVersion: "A", tabId: "x", seq: 1 }),
+    ev("ui_switch", V_A, 1.1, { uiVersion: "B", tabId: "x", seq: 2 }),
+    ev("ui_view", V_A, 1.1, { uiVersion: "B", tabId: "x", seq: 3 }),
+    ev("ui_switch", V_A, 2, { uiVersion: "A", tabId: "x", seq: 4 }),
+    // V_B(배정 B): 다른 표에서 B를 봤어도 선택은 브라우저 하나 → B
+    ev("ui_view", V_B, 1, { uiVersion: "B", tabId: "y", seq: 1, tableId: "T2" }),
+    // V_C(배정 A): 두 탭에서 10초 차이로 A·B가 엇갈림 → unknown
+    ev("ui_view", V_C, 3, { uiVersion: "A", tabId: "w1", seq: 1 }),
+    ev("ui_switch", V_C, 3 + 10 / 3600, { uiVersion: "B", tabId: "w2", seq: 1 }),
+    // V_D(배정 B): 화면 기록 없이 실패만 → 화면을 본 브라우저가 아니라 세지 않음
+    ev("ab_state_fail", V_D, 4),
+  ];
+  t.mock.method(Event, "find", () => chain(events, ["select", "sort", "maxTimeMS"]));
+  t.mock.method(Event, "distinct", () => ({ maxTimeMS: async () => [] }));
+  t.mock.method(Table, "find", () => chain([], ["select", "maxTimeMS"]));
+  t.mock.method(User, "aggregate", () => ({ option: async () => [] }));
+  t.mock.method(TableActivation, "find", () => chain([], ["select", "maxTimeMS"]));
+
+  const { lastUi } = await getReport(new Date("2026-10-11T00:00:00Z"));
+  assert.deepEqual(lastUi, { A: 1, B: 1, unknown: 1, total: 3 });
 });

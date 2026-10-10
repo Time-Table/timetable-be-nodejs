@@ -320,6 +320,16 @@ const getReport = async (now = new Date()) => {
   }
   votes.rate = ratio(votes.voters, votes.exposed);
 
+  // 마지막으로 켜 둔 화면(2026-10-10 사람 지시 "그냥 마지막으로 켜둔 상태만 보고 싶어"): 화면을 본 브라우저마다
+  // 집계 끝 기준 마지막 선택(어느 표에서 봤든 바꿨든, 주 지표의 "유지한 화면"과 같은 finalOf). 판정에는 쓰지 않는다.
+  // 다른 탭 기록이 30초 안에 엇갈려 순서를 모르면 unknown.
+  const lastUi = { A: 0, B: 0, unknown: 0, total: rows.length };
+  for (const row of rows) {
+    const ui = row.finalAll && !row.finalAll.ambiguous ? row.finalAll.ui : null;
+    if (ui === "A" || ui === "B") lastUi[ui] += 1;
+    else lastUi.unknown += 1;
+  }
+
   return {
     experiment,
     assignment: { A: exposed.A, B: exposed.B, srmPValue: srm === null ? null : Math.round(srm * 10000) / 10000, stateFailOnly },
@@ -328,6 +338,7 @@ const getReport = async (now = new Date()) => {
     failures,
     joins,
     votes,
+    lastUi,
     verdict: verdictOf({ srm, preference }),
   };
 };
