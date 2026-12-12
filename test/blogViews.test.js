@@ -169,10 +169,17 @@ test("GET /api/blog-views/stats 는 days가 0 또는 1~365 정수가 아니면 D
   t.after(close);
   const headers = { "X-Admin-Token": process.env.ADMIN_TOKEN };
 
-  for (const bad of ["abc", "-1", "0.1", "366", "100000", "Infinity", "7&days=8", "[toString]=x", "[]=7"]) {
-    // 배열·객체 형태(days[]=7, days[toString]=x)는 쿼리 파서가 객체로 만든다. 예외 없이 400이어야 한다.
-    const res = await fetch(`${base}/api/blog-views/stats?days${bad.startsWith("[") ? bad : `=${bad}`}`, { headers });
+  // "7&days=8"처럼 같은 이름을 두 번 보내면 배열로 온다. 예외 없이 400이어야 한다.
+  for (const bad of ["abc", "-1", "0.1", "366", "100000", "Infinity", "7&days=8"]) {
+    const res = await fetch(`${base}/api/blog-views/stats?days=${bad}`, { headers });
     assert.equal(res.status, 400, `days=${bad} 는 400이어야 합니다 (실제 ${res.status})`);
+  }
+
+  // 대괄호 모양(days[]=7, days[toString]=x)은 2026-12-13부터 객체로 풀지 않는다(app.js의 query parser 설정).
+  // days가 아닌 다른 이름으로 읽혀 days를 안 보낸 요청과 같다. 예외 없이 DB까지 간다(연결이 없어 500).
+  for (const ignored of ["[toString]=x", "[]=7"]) {
+    const res = await fetch(`${base}/api/blog-views/stats?days${ignored}`, { headers });
+    assert.ok(![400, 401].includes(res.status), `days${ignored} 는 days 없는 요청으로 통과해야 합니다 (실제 ${res.status})`);
   }
 
   // 유효한 값은 DB까지 간다. 연결이 없으므로 500이지만 400·401은 아니어야 한다.

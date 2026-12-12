@@ -1,5 +1,6 @@
 const { VALIDATION_RULES } = require("../utils/constants");
 const { isBlankHour } = require("../utils/tableType");
+const { hasWrongType, rejectWrongType } = require("../utils/textInput");
 
 const validateTableCreate = (req, res, next) => {
   const { title, dates, startHour, endHour } = req.body;
@@ -66,6 +67,8 @@ const validateTableCreate = (req, res, next) => {
 const validateUserJoin = (req, res, next) => {
   const { name, password, tableId } = req.body;
 
+  if (hasWrongType(req.body, ["tableId", "name", "password"])) return rejectWrongType(res);
+
   if (!tableId) {
     return res.status(400).json({ success: false, message: "TableId가 필요합니다." });
   }
@@ -94,6 +97,8 @@ const validateUserJoin = (req, res, next) => {
 const validateChatPost = (req, res, next) => {
   const { tableId, name, message } = req.body;
 
+  if (hasWrongType(req.body, ["tableId", "name", "message"])) return rejectWrongType(res);
+
   if (!tableId || !name) {
     return res.status(400).json({ success: false, message: "필수 정보가 누락되었습니다." });
   }
@@ -114,6 +119,8 @@ const validateChatPost = (req, res, next) => {
 
 const validateScheduleAdd = (req, res, next) => {
   const { tableId, name, availableTimes } = req.body;
+
+  if (hasWrongType(req.body, ["tableId", "name"])) return rejectWrongType(res);
 
   if (!tableId || !name) {
     return res.status(400).json({ success: false, message: "필수 정보가 누락되었습니다." });

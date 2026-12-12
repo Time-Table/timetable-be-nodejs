@@ -23,7 +23,7 @@ const MAX_DAYS = 365;
 
 const getStats = async (req, res) => {
   // days를 넘기지 않거나 0이면 전체 기간. 그 외에는 1~365 정수만 받는다.
-  // 쿼리 파서가 days[toString]=x 같은 입력을 객체로 만들 수 있으므로 문자열일 때만 숫자로 본다.
+  // 같은 이름을 두 번 보내면(days=7&days=8) 배열로 오므로 문자열일 때만 숫자로 본다.
   const raw = req.query.days;
   const days =
     raw === undefined || raw === "" ? 0 : typeof raw === "string" && /^\d{1,4}$/.test(raw) ? Number(raw) : NaN;

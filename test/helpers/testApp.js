@@ -17,6 +17,7 @@ const createTestApp = () => {
 
   const app = express();
   app.set("trust proxy", 1);
+  app.set("query parser", "simple"); // app.js와 같게
   app.use(express.json());
   app.use(detectAdminMode);
   app.use("/api", apiRoutes);

@@ -1,5 +1,6 @@
 const scheduleService = require("../services/scheduleService");
 const Sentry = require("@sentry/node");
+const { hasWrongType, rejectWrongType } = require("../utils/textInput");
 
 const addSchedule = async (req, res) => {
   const { tableId, name, availableTimes } = req.body;
@@ -27,6 +28,8 @@ const addSchedule = async (req, res) => {
 
 const generateSchedule = async (req, res) => {
   const { tableId } = req.body;
+
+  if (hasWrongType(req.body, ["tableId"])) return rejectWrongType(res);
 
   if (!tableId) {
     return res.status(400).json({
@@ -58,6 +61,8 @@ const generateSchedule = async (req, res) => {
 
 const getSchedule = async (req, res) => {
   const { tableId } = req.query;
+
+  if (hasWrongType(req.query, ["tableId"])) return rejectWrongType(res);
 
   if (!tableId) {
     return res.status(400).json({

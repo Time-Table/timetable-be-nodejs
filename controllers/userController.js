@@ -1,5 +1,6 @@
 const userService = require("../services/userService");
 const Sentry = require("@sentry/node");
+const { hasWrongType, rejectWrongType } = require("../utils/textInput");
 
 const join = async (req, res) => {
   const { tableId, name, password, availableTimes } = req.body;
@@ -45,6 +46,7 @@ const join = async (req, res) => {
 
 const userInfo = async (req, res) => {
   const { tableId, name, password } = req.body;
+  if (hasWrongType(req.body, ["tableId", "name", "password"])) return rejectWrongType(res);
   if (!tableId || !name || !password) {
     return res.status(400).json({
       success: false,
@@ -75,6 +77,8 @@ const userInfo = async (req, res) => {
 const deleteUser = async (req, res) => {
   const { tableId, name, password } = req.body;
 
+  if (hasWrongType(req.body, ["tableId", "name", "password"])) return rejectWrongType(res);
+
   if (!tableId || !name) {
     return res.status(400).json({
       success: false,
@@ -103,6 +107,9 @@ const deleteUser = async (req, res) => {
 
 const getUsers = async (req, res) => {
   const { tableId } = req.query;
+
+  // 같은 이름을 두 번 보내면(tableId=a&tableId=b) 배열로 온다. 표 하나만 받는다.
+  if (hasWrongType(req.query, ["tableId"])) return rejectWrongType(res);
 
   if (!tableId) {
     return res.status(400).json({

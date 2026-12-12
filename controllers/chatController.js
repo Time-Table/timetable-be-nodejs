@@ -1,5 +1,6 @@
 const chatService = require("../services/chatService");
 const Sentry = require("@sentry/node");
+const { hasWrongType, rejectWrongType } = require("../utils/textInput");
 
 const postChat = async (req, res) => {
   const { tableId, name, message } = req.body;
@@ -26,6 +27,8 @@ const postChat = async (req, res) => {
 
 const getChats = async (req, res) => {
   const { tableId } = req.query;
+
+  if (hasWrongType(req.query, ["tableId"])) return rejectWrongType(res);
 
   if (!tableId) {
     return res.status(400).json({
