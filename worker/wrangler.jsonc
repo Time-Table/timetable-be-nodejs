@@ -1,5 +1,5 @@
-// Cloudflare Workers + D1로 옮기는 BE(1단계: 로컬에서 기존 서버와 답 비교). 시험용은 remote/up.mjs로 올린다(운영 아님).
-// database_id는 로컬에서 쓰이지 않는 자리 값이다. 실제 D1을 만들 때(3단계) 그 ID로 바꾼다.
+// 로컬(wrangler dev)과 올리는 설정이 함께 쓰는 바탕. 이 파일로 바로 올리지 않는다. 운영은 deploy.mjs, 시험용은 remote/up.mjs가 필요한 값을 얹어 올린다.
+// database_id는 로컬에서 쓰이지 않는 자리 값이다. 올릴 때 두 도구가 이름으로 찾아 넣는다.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "timetable-api",

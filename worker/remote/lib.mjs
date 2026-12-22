@@ -1,6 +1,6 @@
 /**
- * Cloudflare에 올리는 시험용 Worker(timetable-api)와 D1(timetable-test)을 다루는 공통 코드.
- * 가짜 데이터만 넣는다. 운영 DB·운영 서버·도메인과 이어지지 않는다. 먼저 wrangler login이 되어 있어야 한다.
+ * Cloudflare에 올리는 시험용 Worker(timetable-api-usw)와 D1(timetable-test-usw)을 다루는 공통 코드.
+ * 가짜 데이터만 넣는다. 운영 Worker·D1·도메인은 worker/deploy.mjs가 따로 다룬다. 먼저 wrangler login이 되어 있어야 한다.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -11,8 +11,8 @@ import { BROWSER_UA } from "../compare/lib/call.mjs";
 
 export const WORKER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const OUT_DIR = path.join(WORKER_DIR, "compare/.out"); // git에 올리지 않는 폴더
-// 위치가 다른 시험 묶음을 하나 더 올릴 때 REMOTE_SET=usw처럼 준다. Worker·D1 이름과 설정·주소 파일에 "-usw"가 붙는다.
-const SET = process.env.REMOTE_SET ? `-${process.env.REMOTE_SET}` : "";
+// 시험 묶음의 이름. Worker·D1 이름과 설정·주소 파일 뒤에 붙는다. 비울 수 없다(붙지 않은 timetable-api는 운영 Worker다).
+const SET = `-${process.env.REMOTE_SET || "usw"}`;
 export const WORKER_NAME = `timetable-api${SET}`;
 export const CONFIG = path.join(OUT_DIR, `remote${SET}.json`);
 export const SECRETS = path.join(OUT_DIR, "remote-secrets.json");
@@ -23,7 +23,7 @@ export const WRANGLER = path.join(WORKER_DIR, "node_modules/.bin/wrangler");
 export const wrangler = (args) => execFileSync(WRANGLER, args, { cwd: WORKER_DIR, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] });
 const jsonOf = (out) => JSON.parse(out.slice(out.indexOf("["), out.lastIndexOf("]") + 1));
 
-export const findDb = () => jsonOf(wrangler(["d1", "list", "--json"])).find((db) => db.name === DB_NAME)?.uuid;
+export const findDb = (name = DB_NAME) => jsonOf(wrangler(["d1", "list", "--json"])).find((db) => db.name === name)?.uuid;
 /** 올린 D1에 문장 하나를 돌린다. { results, meta } */
 export const remoteSql = (sql) => jsonOf(wrangler(["d1", "execute", DB_NAME, "--remote", "--yes", "--json", "-c", CONFIG, "--command", sql]))[0];
 /** 문장 여러 개를 한 번에 돌려 줄 목록만 받는다(compare/lib/servers.mjs의 queryD1과 같은 모양). */
@@ -31,8 +31,8 @@ export const remoteRows = (statements) => jsonOf(wrangler(["d1", "execute", DB_N
 export const remoteFile = (file) => wrangler(["d1", "execute", DB_NAME, "--remote", "--yes", "-c", CONFIG, "--file", file]);
 
 export const secrets = () => JSON.parse(fs.readFileSync(SECRETS, "utf8"));
-/** 요청을 보낼 주소. REMOTE_BASE로 바꿀 수 있다(예: 도메인에 연결한 주소 https://timetable2.com). */
-export const baseUrl = () => process.env.REMOTE_BASE || fs.readFileSync(URL_FILE, "utf8").trim();
+/** 요청을 보낼 시험용 Worker의 주소. */
+export const baseUrl = () => fs.readFileSync(URL_FILE, "utf8").trim();
 export const saveUrl = (url) => fs.writeFileSync(URL_FILE, url);
 
 const agent = new https.Agent({ keepAlive: true, maxSockets: 32 });

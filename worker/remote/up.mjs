@@ -2,14 +2,12 @@
  * 시험용 D1을 만들어 가짜 데이터를 넣고 Worker를 올린다.
  *
  *   node remote/up.mjs data      D1 만들기 + 표 구조 + 가짜 데이터(이미 있으면 멈춘다)
- *        --location wnam               D1을 둘 곳(기본 apac. wnam = 미국 서부)
+ *        --location wnam               D1을 둘 곳(기본 wnam = 미국 서부)
  *        --copies 0                    가짜 데이터를 불릴 벌 수(기본 20. 0이면 원본 한 벌만)
- *   REMOTE_SET=usw node remote/up.mjs …   이름에 -usw를 붙인 둘째 묶음을 따로 다룬다(위치를 견줄 때)
+ *   REMOTE_SET=이름 node remote/up.mjs …   다른 이름의 묶음을 따로 다룬다(기본 usw. 위치를 견줄 때)
  *   node remote/up.mjs deploy    Worker 올리기(코드를 고친 뒤 다시 돌려도 된다)
  *        --region aws:ap-northeast-1   Worker를 그 지역 가까이에서 돌린다(D1이 있는 쪽)
- *        --site timetable2.com         그 도메인의 /api/* 를 이 Worker로 보낸다(workers.dev 주소도 그대로 열린다)
  *        --triggers "* * * * *"        정해진 시각 작업을 바꿔 단다
- *        --worker timetable-api        이 묶음의 D1을 다른 이름의 Worker에 물려 올린다(이미 그 Worker에 붙은 주소는 wrangler로 못 옮기므로 Worker 쪽을 바꾼다)
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -19,18 +17,18 @@ import { CONFIG, DB_NAME, OUT_DIR, SECRETS, WORKER_DIR, WORKER_NAME, findDb, rem
 
 const take = (list, name) => { const at = list.indexOf(name); return at >= 0 ? list.splice(at, 2)[1] : undefined; };
 
-const writeConfig = (id, { placement, site, worker } = {}) => {
+const writeConfig = (id, placement) => {
   const base = JSON.parse(fs.readFileSync(path.join(WORKER_DIR, "wrangler.jsonc"), "utf8").replace(/^\s*\/\/.*$/gm, ""));
   delete base.$schema;
   fs.writeFileSync(CONFIG, JSON.stringify({
-    ...base, name: worker || WORKER_NAME, ...(placement ? { placement: { region: placement } } : {}), ...(site ? { routes: [{ pattern: `${site}/api/*`, zone_name: site }] } : {}), main: "../../src/index.js", workers_dev: true, preview_urls: false,
-    vars: { CORS: site ? `https://${site}` : "http://localhost:3000", METER: "1" },
+    ...base, name: WORKER_NAME, ...(placement ? { placement: { region: placement } } : {}), main: "../../src/index.js", workers_dev: true, preview_urls: false,
+    vars: { CORS: "http://localhost:3000", METER: "1" },
     d1_databases: [{ binding: "DB", database_name: DB_NAME, database_id: id, migrations_dir: "../../migrations" }],
   }, null, 2));
 };
 
 const data = (extra) => {
-  const location = take(extra, "--location") || "apac";
+  const location = take(extra, "--location") || "wnam";
   const copies = Number(take(extra, "--copies") ?? 20); // 원본 1벌 + 이만큼
   let id = findDb();
   if (!id) {
@@ -57,15 +55,14 @@ const data = (extra) => {
 const deploy = (extra) => {
   const id = findDb();
   if (!id) throw new Error("D1이 없다. node remote/up.mjs data를 먼저 돌린다.");
-  const worker = take(extra, "--worker");
-  writeConfig(id, { placement: take(extra, "--region"), site: take(extra, "--site"), worker });
+  writeConfig(id, take(extra, "--region"));
   // 이 시험용 Worker에만 쓰는 무작위 값. 로컬·운영 비밀번호와 다르고 화면에 찍지 않는다.
   if (!fs.existsSync(SECRETS)) {
     fs.writeFileSync(SECRETS, JSON.stringify({ ADMIN_PASSWORD: crypto.randomBytes(12).toString("hex"), ADMIN_TOKEN: crypto.randomBytes(24).toString("hex") }), { mode: 0o600 });
   }
   const out = wrangler(["deploy", "-c", CONFIG, "--secrets-file", SECRETS, ...extra]);
   const url = /https:\/\/[A-Za-z0-9.-]*workers\.dev/.exec(out)?.[0];
-  if (url && !worker) saveUrl(url);
+  if (url) saveUrl(url);
   console.log(out.replace(/"?(ADMIN_\w+)"?[^\n]*/g, "$1 (가림)"));
 };
 
