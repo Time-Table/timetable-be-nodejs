@@ -7,6 +7,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const connectDB = require("./config/db");
 const apiRoutes = require("./routes/index");
+const { writeStop, isWriteStopped } = require("./middlewares/writeStop");
 
 const port = process.env.PORT;
 const app = express();
@@ -23,7 +24,8 @@ app.use(express.urlencoded({ extended: true }));
 
 connectDB();
 
-app.use("/api", apiRoutes);
+// 쓰기 멈춤(WRITE_STOP=1)이면 읽기와 비밀번호 확인만 라우터로 넘긴다(middlewares/writeStop.js).
+app.use("/api", writeStop, apiRoutes);
 
 Sentry.setupExpressErrorHandler(app);
 app.use(function onError(err, req, res, next) {
@@ -33,4 +35,5 @@ app.use(function onError(err, req, res, next) {
 
 app.listen(port, () => {
   console.log(`App listening on port ${port}`);
+  if (isWriteStopped()) console.log("쓰기 멈춤(WRITE_STOP=1): 읽기와 비밀번호 확인만 받는다.");
 });

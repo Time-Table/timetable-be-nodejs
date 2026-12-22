@@ -6,6 +6,7 @@ process.env.ADMIN_TOKEN = "test-admin-token";
 process.env.ADMIN_PASSWORD = "test-admin-password";
 
 const { startTestServer } = require("./helpers/testApp");
+const { collectRoutes } = require("./helpers/routeList");
 
 /**
  * 라우트 인벤토리.
@@ -137,28 +138,6 @@ const PUBLIC = [
 
 /** requireAdmin이 막았을 때만 나오는 메시지. 컨트롤러의 401과 구분하는 용도. */
 const ADMIN_BLOCK_MESSAGE = "관리자 권한이 필요합니다.";
-
-/** 등록된 라우트를 (METHOD, 경로 템플릿) 목록으로 뽑는다. */
-const collectRoutes = () => {
-  const router = require("../routes/index");
-  const found = [];
-
-  const walk = (stack, prefix) => {
-    stack.forEach((layer) => {
-      if (layer.route) {
-        Object.keys(layer.route.methods).forEach((method) =>
-          found.push(`${method.toUpperCase()} ${prefix}${layer.route.path}`.replace(/\/$/, "")),
-        );
-      } else if (layer.handle && layer.handle.stack) {
-        const segment = layer.regexp.source.match(/\\\/([\w-]+)/);
-        walk(layer.handle.stack, `${prefix}${segment ? `/${segment[1]}` : ""}`);
-      }
-    });
-  };
-
-  walk(router.stack, "/api");
-  return found;
-};
 
 /** 인벤토리 항목을 실제 등록 경로 표기로 되돌린다. 경로 변수 이름이 tableId가 아니면 param으로 적는다. */
 const toTemplate = ({ method, path, param = "tableId" }) =>
