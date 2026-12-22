@@ -50,20 +50,32 @@ export const readMongoRows = async () => {
     });
   }
 
-  const seenUsers = new Set();
+  const lastDates = new Map(rows.tables?.map((table) => [table.table_id, JSON.parse(table.dates).map(String).sort().at(-1) || ""]));
+  const today = kstDay();
+  const seenUsers = new Map(); // "표 이름" → 옮긴 첫 줄의 시간
   let duplicateUsers = 0;
+  let lostTimes = 0; // 버리는 줄 가운데, 첫 줄에 없는 시간이 든 것
+  let lostActive = 0; // 그중 마지막 날짜가 아직 안 지난 표
   for (const doc of await model("User").find().sort(natural)) {
     const j = plain(doc.toJSON());
     // Mongo에는 (표, 이름) 고유 제약이 없었다. 같은 이름이 둘이면 기존 API가 먼저 찾는 첫 줄만 옮긴다.
     const key = `${j.tableId}\u0000${j.name}`;
-    if (seenUsers.has(key)) { duplicateUsers += 1; continue; }
-    seenUsers.add(key);
+    const kept = seenUsers.get(key);
+    if (kept) {
+      duplicateUsers += 1;
+      if ((j.availableTimes || []).some((time) => !kept.has(time))) {
+        lostTimes += 1;
+        if (lastDates.get(j.tableId) >= today) lostActive += 1;
+      }
+      continue;
+    }
+    seenUsers.set(key, new Set(j.availableTimes));
     add("users", {
       oid: j._id, table_id: j.tableId, name: j.name, password: j.password,
       available_times: json(j.availableTimes), created_at: j.createdAt, updated_at: j.updatedAt,
     });
   }
-  if (duplicateUsers) notes.push(`같은 표에 같은 이름인 참여자 ${duplicateUsers}줄은 첫 줄만 옮김`);
+  if (duplicateUsers) notes.push(`같은 표에 같은 이름인 참여자 ${duplicateUsers}줄은 첫 줄만 옮김(첫 줄에 없는 시간이 든 줄 ${lostTimes}개, 그중 날짜가 안 지난 표 ${lostActive}개)`);
 
   const seenSchedules = new Set();
   let extraSchedules = 0;

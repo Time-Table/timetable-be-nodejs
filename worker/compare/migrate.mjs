@@ -93,6 +93,17 @@ const main = async () => {
   state = createD1(runId);
 
   step("2/7 옮기기: 보기만 → 하루 한도 → 중간에 끊김 → 이어서");
+  // 버리는 같은 이름 줄에 시간이 들어 있으면 알려 준다(날짜가 안 지난 표인지까지).
+  const duplicate = { password: "$2b$10$duplicate" };
+  assert.match(tool(["to-d1"], 0), /같은 이름인 참여자 1줄은 첫 줄만 옮김\(첫 줄에 없는 시간이 든 줄 0개, 그중 날짜가 안 지난 표 0개\)/);
+  await raw("User").updateOne(duplicate, { $set: { availableTimes: ["2026-01-01-09:00"] } });
+  assert.match(tool(["to-d1"], 0), /시간이 든 줄 1개, 그중 날짜가 안 지난 표 1개/);
+  const { dates } = await raw("Table").findOne({ tableId: T.time });
+  await raw("Table").updateOne({ tableId: T.time }, { $set: { dates: ["2026-01-01"] } });
+  assert.match(tool(["to-d1"], 0), /시간이 든 줄 1개, 그중 날짜가 안 지난 표 0개/);
+  await raw("Table").updateOne({ tableId: T.time }, { $set: { dates } });
+  await raw("User").updateOne(duplicate, { $set: { availableTimes: [] } });
+  ok("버리는 같은 이름 줄에 든 시간을 세어 알려 준다");
   const first = differing(tool(["to-d1"], 0));
   assert.ok(first > 6000);
   assert.equal(queryD1(["SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'migration_state'"])[0][0].n, 0);
