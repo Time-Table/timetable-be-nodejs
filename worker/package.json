@@ -1,0 +1,13 @@
+{
+  "name": "timetable-api-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "compare": "node compare/run.mjs",
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "wrangler": "^4.170.0"
+  }
+}

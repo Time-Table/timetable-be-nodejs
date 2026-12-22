@@ -1,0 +1,28 @@
+// Cloudflare Workers + D1로 옮기는 BE(1단계: 로컬에서 기존 서버와 답 비교). 시험용은 remote/up.mjs로 올린다(운영 아님).
+// database_id는 로컬에서 쓰이지 않는 자리 값이다. 실제 D1을 만들 때(3단계) 그 ID로 바꾼다.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "timetable-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // 거칠게 막는 1분짜리 요청 제한 셋(어림값, src/lib/rateLimit.js). limit은 기존 utils/constants.js의 RATE_LIMIT과 같아야 한다(비교 도구가 확인한다).
+  // namespace_id는 계정 안에서 이 제한을 가리키는 번호다(직접 정한 값).
+  "ratelimits": [
+    { "name": "LIMIT_GENERAL", "namespace_id": "1001", "simple": { "limit": 1500, "period": 60 } },
+    { "name": "LIMIT_BLOG_IP", "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } },
+    { "name": "LIMIT_BLOG_VISITOR", "namespace_id": "1004", "simple": { "limit": 20, "period": 60 } }
+  ],
+  // 오류 로그(console.error)를 Cloudflare에 남긴다. 기존 서버의 Sentry 자리를 대신한다.
+  "observability": { "enabled": true },
+  // 기간 지난 기록 지우기(src/cleanup.js). 매일 18:30 UTC = 한국시간 03:30.
+  "triggers": { "crons": ["30 18 * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "timetable",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
