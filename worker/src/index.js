@@ -16,6 +16,8 @@ import { cleanup } from "./cleanup.js";
 import { metered } from "./lib/meter.js";
 import { WRITE_STOP_HEADERS, isWriteStopped, refuseWrite } from "./lib/writeStop.js";
 
+export { OldPasswordCheck } from "./oldPasswordCheck.js"; // Durable Object는 시작 파일에서 내보내야 한다(wrangler.jsonc)
+
 const BODY_LIMIT_BYTES = 100 * 1024; // express.json()·express.urlencoded() 기본 한도 100kb
 const DEFAULT_ERROR_MESSAGE = "서버 오류가 발생했습니다.";
 const encoder = new TextEncoder();

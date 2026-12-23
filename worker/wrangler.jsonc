@@ -17,6 +17,9 @@
   "observability": { "enabled": true },
   // 기간 지난 기록 지우기(src/cleanup.js). 매일 18:30 UTC = 한국시간 03:30.
   "triggers": { "crons": ["30 18 * * *"] },
+  // 옛 방식 비밀번호 계산(src/oldPasswordCheck.js).
+  "durable_objects": { "bindings": [{ "name": "OLD_PASSWORD_CHECK", "class_name": "OldPasswordCheck" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OldPasswordCheck"] }],
   "d1_databases": [
     {
       "binding": "DB",

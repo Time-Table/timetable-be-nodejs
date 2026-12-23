@@ -18,7 +18,7 @@ const SITE = "timetable2.com";
 const WORKER = "timetable-api";
 const DB = "timetable";
 const CONFIG = path.join(OUT_DIR, "production.json");
-const NEEDED = ["ADMIN_PASSWORD", "ADMIN_TOKEN", "LEGACY_API"]; // LEGACY_API: 옛 방식 비밀번호를 물어볼 기존 서버 주소
+const NEEDED = ["ADMIN_PASSWORD", "ADMIN_TOKEN"];
 
 /** wrangler.jsonc에 운영에서만 쓰는 값을 얹는다. workers.dev 주소는 도메인 앞단의 요청 제한을 비켜 가므로 닫는다. */
 const writeConfig = (id, vars = {}) => {
@@ -55,6 +55,8 @@ const deploy = async (writeStop) => {
   writeConfig(id, writeStop === "on" ? { WRITE_STOP: "1" } : {});
   console.log(wrangler(["deploy", "-c", CONFIG]));
   console.log(`쓰기 멈춤: ${writeStop === "on" ? "켬" : "끔"}`);
+  // LEGACY_API(기존 서버 주소)가 있으면 옛 방식 비밀번호를 그쪽에 먼저 묻는다. 지우면 새 서버가 직접 계산한다(src/lib/password.js).
+  console.log(`옛 방식 비밀번호: ${saved.includes('"LEGACY_API"') ? "기존 서버에 먼저 묻는다" : "직접 계산한다"}`);
 };
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { "write-stop": { type: "string" } } });
